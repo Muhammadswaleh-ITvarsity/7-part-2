@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@200;300;400&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1c1c1e;
+      font-family: -apple-system, 'Helvetica Neue', sans-serif;
+    }
+
+    .phone-wrap {
+      background: #000;
+      border-radius: 54px;
+      padding: 14px;
+      box-shadow:
+        0 0 0 1px #3a3a3c,
+        0 40px 80px rgba(0,0,0,0.8),
+        inset 0 0 0 1px #2c2c2e;
+      width: 390px;
+    }
+
+    .phone-screen {
+      background: #000;
+      border-radius: 44px;
+      overflow: hidden;
+      padding: 60px 0 28px;
+    }
+
+    /* Dynamic Island */
+    .dynamic-island {
+      width: 120px;
+      height: 34px;
+      background: #000;
+      border-radius: 20px;
+      margin: 0 auto 50px;
+      box-shadow: 0 0 0 2px #1c1c1e;
+      position: relative;
+    }
+    .dynamic-island::before {
+      content: '';
+      position: absolute;
+      right: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #0a0a0a;
+      box-shadow: inset 0 0 0 2px #1a1a1a;
+    }
+
+    /* Display */
+    .display {
+      padding: 0 24px 20px;
+      text-align: right;
+    }
+
+    .expression {
+      font-size: 22px;
+      color: #636366;
+      font-weight: 300;
+      letter-spacing: -0.5px;
+      min-height: 28px;
+      margin-bottom: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result {
+      font-size: 80px;
+      color: #fff;
+      font-weight: 200;
+      letter-spacing: -4px;
+      line-height: 1;
+      transition: font-size 0.1s ease;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result.small  { font-size: 52px; letter-spacing: -2px; }
+    .result.xsmall { font-size: 38px; letter-spacing: -1px; }
+
+    /* Button grid */
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      padding: 0 18px;
+    }
+
+    /* Base button */
+    .btn {
+      height: 78px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      font-size: 30px;
+      font-weight: 400;
+      font-family: -apple-system, 'Helvetica Neue', sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: filter 0.05s ease, transform 0.05s ease;
+      position: relative;
+      overflow: hidden;
+      letter-spacing: -0.5px;
+    }
+
+    .btn:active {
+      filter: brightness(1.4);
+      transform: scale(0.95);
+    }
+
+    /* Ripple */
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: rgba(255,255,255,0.15);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .btn:active::after { opacity: 1; }
+
+    /* Button types - iPhone style */
+    .btn-func {
+      background: #a1a1a6;
+      color: #000;
+      font-size: 30px;
+      font-weight: 500;
+    }
+
+    .btn-op {
+      background: #ff9f0a;
+      color: #fff;
+      font-size: 36px;
+    }
+    .btn-op.active-op {
+      background: #fff;
+      color: #ff9f0a;
+    }
+
+    .btn-num {
+      background: #333335;
+      color: #fff;
+    }
+
+    .btn-zero {
+      grid-column: span 2;
+      border-radius: 50px;
+      justify-content: flex-start;
+      padding-left: 28px;
+    }
+
+    /* Equals special glow */
+    .btn-equals {
+      background: #ff9f0a;
+      color: #fff;
+      font-size: 36px;
+      box-shadow: 0 4px 20px rgba(255,159,10,0.35);
+    }
+    .btn-equals:active { box-shadow: 0 2px 10px rgba(255,159,10,0.2); }
+
+    /* Error flash */
+    @keyframes errFlash {
+      0%   { background: #ff3b30; }
+      50%  { background: #ff3b30; }
+      100% { background: #333335; }
+    }
+    .result.error { animation: errFlash 0.5s ease; color: #ff3b30; }
+
+    /* Number press animation on display */
+    @keyframes popIn {
+      0%   { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+    .result.pop { animation: popIn 0.1s ease; }
+  </style>
+</head>
+<body>
+
+<div class="phone-wrap">
+  <div class="phone-screen">
+
+    <div class="dynamic-island"></div>
+
+    <!-- Display -->
+    <div class="display">
+      <div class="expression" id="expression"></div>
+      <div class="result" id="result">0</div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="buttons">
+
+      <!-- Row 1 -->
+      <button class="btn btn-func" onclick="pressAC()">AC</button>
+      <button class="btn btn-func" onclick="pressSign()">+/−</button>
+      <button class="btn btn-func" onclick="pressPercent()">%</button>
+      <button class="btn btn-op"   id="op-div" onclick="pressOp('/')">÷</button>
+
+      <!-- Row 2 -->
+      <button class="btn btn-num" onclick="pressDigit('7')">7</button>
+      <button class="btn btn-num" onclick="pressDigit('8')">8</button>
+      <button class="btn btn-num" onclick="pressDigit('9')">9</button>
+      <button class="btn btn-op"  id="op-mul" onclick="pressOp('×')">×</button>
+
+      <!-- Row 3 -->
+      <button class="btn btn-num" onclick="pressDigit('4')">4</button>
+      <button class="btn btn-num" onclick="pressDigit('5')">5</button>
+      <button class="btn btn-num" onclick="pressDigit('6')">6</button>
+      <button class="btn btn-op"  id="op-sub" onclick="pressOp('−')">−</button>
+
+      <!-- Row 4 -->
+      <button class="btn btn-num" onclick="pressDigit('1')">1</button>
+      <button class="btn btn-num" onclick="pressDigit('2')">2</button>
+      <button class="btn btn-num" onclick="pressDigit('3')">3</button>
+      <button class="btn btn-op"  id="op-add" onclick="pressOp('+')">+</button>
+
+      <!-- Row 5 -->
+      <button class="btn btn-num btn-zero" onclick="pressDigit('0')">0</button>
+      <button class="btn btn-num" onclick="pressDot()">.</button>
+      <button class="btn btn-equals btn-op" onclick="pressEquals()">=</button>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────
+  let display     = '0';   // what's shown in big number
+  let expression  = '';    // top line
+  let firstNum    = null;  // stored first operand
+  let operator    = null;  // pending operator
+  let justEvaled  = false; // did we just press =
+  let newEntry    = true;  // next digit replaces display
+
+  const resultEl    = document.getElementById('result');
+  const expressionEl = document.getElementById('expression');
+  const opBtns = {
+    '/': 'op-div', '×': 'op-mul', '−': 'op-sub', '+': 'op-add'
+  };
+
+  // ── Render ────────────────────────────────────────────────────────
+  function render() {
+    resultEl.className = 'result';
+    const len = display.length;
+    if (len > 12)      resultEl.classList.add('xsmall');
+    else if (len > 8)  resultEl.classList.add('small');
+    resultEl.textContent = display;
+    expressionEl.textContent = expression;
+    // highlight active operator
+    Object.keys(opBtns).forEach(op => {
+      const el = document.getElementById(opBtns[op]);
+      el.classList.remove('active-op');
+      if (operator === op && newEntry) el.classList.add('active-op');
+    });
+  }
+
+  function pop() {
+    resultEl.classList.remove('pop');
+    void resultEl.offsetWidth; // reflow
+    resultEl.classList.add('pop');
+  }
+
+  // ── Digit ─────────────────────────────────────────────────────────
+  function pressDigit(d) {
+    pop();
+    if (newEntry) {
+      display = d === '0' ? '0' : d;
+      newEntry = false;
+    } else {
+      if (display === '0' && d !== '.') display = d;
+      else if (display.replace('-','').length < 12) display += d;
+    }
+    if (justEvaled) { expression = ''; justEvaled = false; }
+    render();
+  }
+
+  // ── Decimal ───────────────────────────────────────────────────────
+  function pressDot() {
+    if (newEntry) { display = '0.'; newEntry = false; }
+    else if (!display.includes('.')) display += '.';
+    render();
+  }
+
+  // ── AC / C ────────────────────────────────────────────────────────
+  function pressAC() {
+    display    = '0';
+    expression = '';
+    firstNum   = null;
+    operator   = null;
+    newEntry   = true;
+    justEvaled = false;
+    document.querySelector('.btn-func').textContent = 'AC';
+    render();
+  }
+
+  // ── +/− ───────────────────────────────────────────────────────────
+  function pressSign() {
+    if (display === '0') return;
+    display = display.startsWith('-') ? display.slice(1) : '-' + display;
+    render();
+  }
+
+  // ── % ─────────────────────────────────────────────────────────────
+  function pressPercent() {
+    const n = parseFloat(display);
+    if (isNaN(n)) return;
+    display = String(n / 100);
+    render();
+  }
+
+  // ── Operator ──────────────────────────────────────────────────────
+  function pressOp(op) {
+    const cur = parseFloat(display);
+
+    // chain: if there's a pending op and user hasn't started new entry
+    if (operator && !newEntry) {
+      const res = calculate(firstNum, cur, operator);
+      if (res === null) return showError();
+      firstNum = res;
+      display  = formatResult(res);
+    } else {
+      firstNum = cur;
+    }
+
+    operator   = op;
+    newEntry   = true;
+    expression = formatResult(firstNum) + ' ' + op;
+    justEvaled = false;
+    render();
+  }
+
+  // ── Equals ────────────────────────────────────────────────────────
+  function pressEquals() {
+    if (operator === null) return;
+    const cur = parseFloat(display);
+    const res = calculate(firstNum, cur, operator);
+    if (res === null) return showError();
+
+    expression = formatResult(firstNum) + ' ' + operator + ' ' + formatResult(cur) + ' =';
+    display    = formatResult(res);
+    firstNum   = null;
+    operator   = null;
+    newEntry   = true;
+    justEvaled = true;
+    render();
+  }
+
+  // ── Core calculate ────────────────────────────────────────────────
+  function calculate(a, b, op) {
+    switch(op) {
+      case '+': return a + b;
+      case '−': return a - b;
+      case '×': return a * b;
+      case '/':
+        if (b === 0) return null;
+        return a / b;
+    }
+    return null;
+  }
+
+  // ── Format ────────────────────────────────────────────────────────
+  function formatResult(n) {
+    if (!isFinite(n)) return 'Error';
+    // avoid scientific notation where possible
+    let s = parseFloat(n.toPrecision(12)).toString();
+    // trim long decimals
+    if (s.includes('.') && s.length > 12) {
+      s = parseFloat(n.toFixed(8)).toString();
+    }
+    return s;
+  }
+
+  // ── Error ─────────────────────────────────────────────────────────
+  function showError() {
+    display = 'Error';
+    resultEl.classList.add('error');
+    setTimeout(() => pressAC(), 1200);
+    render();
+  }
+
+  // ── Initial render ────────────────────────────────────────────────
+  render();
+</script>
+</body>
+</html>
